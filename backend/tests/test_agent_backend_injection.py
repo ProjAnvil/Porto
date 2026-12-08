@@ -5,8 +5,10 @@ from porto_chatbot.settings import Settings
 from porto_chatbot.tools.context import AgentToolContext
 
 
-def test_porto_agent_has_backend():
-    s = Settings()
+def test_porto_agent_has_backend(tmp_path):
+    # Isolate data_dir: the default (~/.porto) may hold a live vector profile,
+    # and constructing the agent resolves the vector repository.
+    s = Settings(data_dir=tmp_path, log_dir=tmp_path / "logs")
     agent = PortoAgent(s)
     assert hasattr(agent, "backend")
     assert isinstance(agent.backend, LangchainBackend)

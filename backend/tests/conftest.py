@@ -104,6 +104,23 @@ def _reset_rag_singletons():
 
 
 @pytest.fixture(autouse=True)
+def _isolate_app_settings(monkeypatch, tmp_path):
+    """Point the app-wide settings singleton at a temp data dir.
+
+    Code paths that never receive an explicit Settings (the workflow executor
+    rebuilds runtime settings through ``current_settings()``) would otherwise
+    read the developer's real ``~/.porto`` state. On a machine whose active
+    vector profile points at a Milvus instance, PyMilvus 3 opens a gRPC channel
+    during ``MilvusClient.__init__``, so those tests failed with a connection
+    error instead of exercising the code under test.
+    """
+    from porto_chatbot import main
+
+    isolated = Settings(data_dir=tmp_path, log_dir=tmp_path / "logs")
+    monkeypatch.setattr(main, "settings", isolated, raising=False)
+
+
+@pytest.fixture(autouse=True)
 def _reset_logging_state():
     """Reset logging configuration before each test for isolation."""
     from porto_chatbot.logging_utils import reset_logging

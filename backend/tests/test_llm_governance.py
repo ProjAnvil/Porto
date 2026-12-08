@@ -58,11 +58,26 @@ def test_rate_limiter_disabled_when_rps_none(tmp_path):
 # ------------------------------- 重试 ------------------------------------ #
 
 
+def _is_target_call(input) -> bool:
+    """True when the prompt carries this test's user text.
+
+    Session title generation runs in a daemon thread that can outlive the test
+    that started it. Those calls land on the patched ``invoke`` and would
+    otherwise inflate the call counter.
+    """
+    for message in input:
+        if getattr(message, "content", None) == "u":
+            return True
+    return False
+
+
 def test_retry_recovers_transient_error(monkeypatch, tmp_path):
     """瞬时错误（如 429）→ .with_retry 重试成功，底层共调用 2 次。"""
     calls = {"n": 0}
 
     def flaky_invoke(self, input, config=None, **kwargs):
+        if not _is_target_call(input):
+            return AIMessage(content="ok")
         calls["n"] += 1
         if calls["n"] == 1:
             raise RuntimeError("429 rate limit")
@@ -79,6 +94,8 @@ def test_retry_attempts_one_disables_retry(monkeypatch, tmp_path):
     calls = {"n": 0}
 
     def always_fail(self, input, config=None, **kwargs):
+        if not _is_target_call(input):
+            return AIMessage(content="ok")
         calls["n"] += 1
         raise RuntimeError("boom")
 
@@ -94,6 +111,8 @@ def test_retry_applies_in_tool_loop(monkeypatch, tmp_path):
     calls = {"n": 0}
 
     def flaky_invoke(self, input, config=None, **kwargs):
+        if not _is_target_call(input):
+            return AIMessage(content="final")
         calls["n"] += 1
         if calls["n"] == 1:
             raise RuntimeError("503 overloaded")

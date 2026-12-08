@@ -5,7 +5,7 @@ import {
   ComposerPrimitive,
   MessagePrimitive,
   ThreadPrimitive,
-  useMessage,
+  useAuiState,
 } from "@assistant-ui/react";
 import {
   AssistantChatTransport,
@@ -1066,6 +1066,9 @@ function ChatSession({
 
   const clearAttachments = useCallback(() => setAttachments([]), []);
 
+  // The transport reads attachmentFileIdsRef inside a deferred callback, so no ref
+  // value is observed during render. The React Compiler lint cannot prove that.
+  /* eslint-disable react-hooks/refs */
   const transport = useMemo(
     () =>
       new AssistantChatTransport({
@@ -1088,6 +1091,7 @@ function ChatSession({
       }),
     [agentConfig, clearAttachments, onStart, ragConfig, sessionId],
   );
+  /* eslint-enable react-hooks/refs */
   const runtime = useChatRuntime({
     transport,
     messages: initialMessages,
@@ -1296,14 +1300,14 @@ function UserMessage() {
 }
 
 function AssistantMessage() {
-  const status = useMessage((message) => message.status);
+  const running = useAuiState((state) => state.message.status?.type === "running");
   return (
     <MessagePrimitive.Root className="flex justify-start">
       <div className="max-w-[82%] rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm leading-6 text-zinc-900">
         <div className="mb-2 flex items-center gap-2 text-xs font-medium text-zinc-500">
           <Bot size={14} />
           Porto
-          {status?.type === "running" ? (
+          {running ? (
             <Loader2 size={13} className="animate-spin" />
           ) : null}
         </div>
@@ -5120,7 +5124,9 @@ function VectorDatabaseSettings() {
     }
   }
 
+  // Initial load on mount. The single synchronous loading flip is intentional.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     refresh();
     refreshMigration();
   }, []);
