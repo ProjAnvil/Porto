@@ -12,6 +12,67 @@ for their commit history.
 
 Nothing yet.
 
+## [0.12.1] — 2026-12-08
+
+All npm and Python dependencies move to their latest published versions, including
+major-version jumps. This is a patch release by tag number only. The dependency
+changes are not API-compatible with `0.12.0`; the required migration work is in
+this release.
+
+### Changed
+
+- **Frontend dependencies.** `@assistant-ui/react` 0.14.26 → 0.15.38,
+  `@assistant-ui/react-ai-sdk` 1.3.40 → 1.4.25, `ai` 7.0.22 → 7.1.1,
+  `@uiw/react-md-editor` 4.1.1 → 4.2.6, `next` 16.3.0-canary.86 → 16.5.1,
+  `react` / `react-dom` 19.2.4 → 19.3.1, `lucide-react` 1.24.0 → 1.89.0,
+  `mermaid` 11.16.0 → 12.4.1, `react-day-picker` 10.0.1 → 10.0.2,
+  `@playwright/test` 1.64.0 → 1.65.2, `eslint` 9 → 10,
+  `eslint-config-next` 16.2.10 → 16.5.1, `@types/node` 20 → 26,
+  `typescript` 5 → 7.
+- **Backend dependencies.** `pymilvus` 2.6 → 3.0.4 (the `<3.0` cap is removed),
+  `openai` 1.90 → 3.66.0, `anthropic` 1.13 → 2.18.0,
+  `langchain-core` 1.6.10 → 1.9.2, `langgraph` 1.2.15 → 1.2.25,
+  `chromadb` 1.0 → 1.5.9, `fastapi` 0.116 → 0.165.2,
+  `pydantic` 2.11 → 2.14.4, `deepeval` 4.0 → 4.3.7,
+  `docling` 2.0 → 2.157.0, `pytest` 8.4 → 9.2.0, `ruff` 0.12 → 0.17.6.
+  Every version floor in `backend/pyproject.toml` now matches `uv.lock`.
+- **`@assistant-ui/react` 0.15 removed `useMessage`.** The assistant message
+  running indicator now uses
+  `useAuiState((state) => state.message.status?.type === "running")`.
+- **TypeScript 7 ships no compiler API yet.** `typescript` resolves to
+  `@typescript/typescript6` through an npm alias, so `typescript-eslint` keeps
+  working with `eslint-config-next`. A second alias, `@typescript/native`,
+  supplies the TS 7 `tsc` binary; `npx tsc` still reports 7.0.2.
+- `eslint.config.mjs` now ignores `**/.next/**`, `**/out/**` and
+  `**/build/**`. The previous root-only patterns linted a stale nested
+  `frontend/frontend/.next` bundle as if it were source.
+- Two scoped lint suppressions cover the new React Compiler rules:
+  `react-hooks/refs` on the transport `useMemo` (the ref is read only inside a
+  deferred `body` callback) and `react-hooks/set-state-in-effect` on the
+  settings-panel mount fetch.
+- **PyMilvus 3 opens a gRPC channel inside `MilvusClient.__init__`.**
+  Constructing a Milvus vector repository now fails fast with
+  `VectorStoreConnectionError` when the endpoint is unreachable. Previously the
+  connection was opened on the first query.
+
+### Fixed
+
+- Isolate tests from local `~/.porto` state. `tests/conftest.py` points the
+  app-wide `main.settings` singleton at a temp `data_dir`, and
+  `tests/test_agent_backend_injection.py` builds `Settings` with `tmp_path`.
+  Without this, PyMilvus 3's eager connect made 16 tests fail on machines with
+  an unreachable active Milvus profile.
+- Ignore unrelated daemon-thread title-generation calls in the retry counters
+  in `tests/test_llm_governance.py`.
+
+### Notes
+
+- `npm audit` reports 4 advisories (1 moderate, 2 high, 1 critical) in
+  transitive dev dependencies: `baseline-browser-mapping`, `browserslist`,
+  `cross-spawn` and `source-map-js`. `npm audit fix` does not resolve them.
+- The Playwright e2e suite was not run. It needs a running app and browser
+  binaries.
+
 ## [0.12.0] — 2026-10-19
 
 Porto can now reason over the **code structure graph** that
